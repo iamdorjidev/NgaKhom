@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply text-sand-900;
+    background-color: #fdfbf7;
+    background-image: radial-gradient(1200px circle at 15% -10%, rgba(234, 88, 12, 0.06), transparent 60%);
+    background-attachment: fixed;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply min-h-tap rounded-2xl bg-brand-600 px-6 text-lg font-semibold text-white shadow-soft transition active:scale-[0.98] active:bg-brand-700 disabled:bg-sand-300 disabled:text-sand-500 disabled:shadow-none;
+  }
+  .btn-secondary {
+    @apply min-h-tap rounded-2xl border-2 border-brand-600 px-6 text-lg font-semibold text-brand-700 transition active:scale-[0.98] active:bg-brand-50 disabled:border-sand-300 disabled:text-sand-400;
+  }
+  .btn-ghost {
+    @apply min-h-tap rounded-2xl px-4 text-base font-medium text-sand-600 transition active:bg-sand-100;
+  }
+  .input {
+    @apply min-h-tap w-full rounded-2xl border-2 border-sand-200 bg-white px-4 text-lg text-sand-900 transition placeholder:text-sand-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
+  }
+}

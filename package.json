@@ -1,0 +1,18 @@
+{
+  "name": "ngakhom",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "web",
+    "mobile"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace backend",
+    "dev:web": "npm run dev --workspace web",
+    "dev:mobile": "npm run web --workspace mobile",
+    "build:backend": "npm run build --workspace backend",
+    "build:web": "npm run build --workspace web",
+    "db:migrate": "npm run db:migrate --workspace backend",
+    "db:studio": "npm run db:studio --workspace backend"
+  }
+}

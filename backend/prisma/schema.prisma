@@ -1,0 +1,255 @@
+// NgaKhom — Phase 1 MVP schema (Bhutan launch: BTN currency, en/dz languages)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Language {
+  en
+  dz
+}
+
+enum Role {
+  EMPLOYER
+  WORKER
+  AGENT
+  ADMIN
+}
+
+enum EmployerType {
+  SHOP
+  FARM
+  EVENT_HOST
+  INDIVIDUAL
+  OTHER
+}
+
+enum ExperienceLevel {
+  NO_EXPERIENCE_NEEDED
+  SKILLED
+}
+
+enum JobStatus {
+  OPEN
+  FILLED
+  COMPLETED
+  CANCELLED
+}
+
+enum PayType {
+  HOUR
+  DAY
+  TASK
+  EVENT
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum AttendanceStatus {
+  SCHEDULED
+  PRESENT
+  ABSENT
+}
+
+enum PaymentMethod {
+  CASH
+  DIGITAL
+}
+
+enum PaymentStatus {
+  PENDING
+  MARKED_PAID
+  CONFIRMED
+  DISPUTED
+}
+
+model User {
+  id            String   @id @default(cuid())
+  phone         String   @unique
+  passwordHash  String
+  name          String
+  avatarUrl     String?
+  language      Language @default(en)
+  locationName  String
+  roles         Role[]   @default([WORKER])
+  vouchCount    Int      @default(0)
+  agentVerified Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  onboardedByAgentId String?
+  onboardedByAgent   User?   @relation("AgentOnboardedUsers", fields: [onboardedByAgentId], references: [id])
+  onboardedWorkers   User[]  @relation("AgentOnboardedUsers")
+
+  workerProfile   WorkerProfile?
+  employerProfile EmployerProfile?
+
+  jobsPosted    Job[]         @relation("EmployerJobs")
+  applications  Application[]
+  shifts        Shift[]
+  sentMessages  Message[]
+  ratingsGiven  Rating[]      @relation("RatingsGiven")
+  ratingsGot    Rating[]      @relation("RatingsReceived")
+  vouchesGiven  Vouch[]       @relation("VouchesGiven")
+  vouchesGot    Vouch[]       @relation("VouchesReceived")
+  identityVerification IdentityVerification?
+}
+
+// Community vouching: a lightweight trust signal from someone who has actually worked
+// with this person, not an open-ended endorsement anyone can hand out.
+model Vouch {
+  id         String   @id @default(cuid())
+  voucherId  String
+  voucher    User     @relation("VouchesGiven", fields: [voucherId], references: [id])
+  voucheeId  String
+  vouchee    User     @relation("VouchesReceived", fields: [voucheeId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@unique([voucherId, voucheeId])
+}
+
+// Document-based ID verification — only required for higher-value or safety-sensitive jobs,
+// so it's a separate opt-in record rather than a blocking step in registration.
+model IdentityVerification {
+  id           String              @id @default(cuid())
+  userId       String              @unique
+  user         User                @relation(fields: [userId], references: [id])
+  documentUrl  String
+  documentType String
+  status       VerificationStatus  @default(PENDING)
+  reviewNote   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime            @default(now())
+}
+
+model WorkerProfile {
+  id              String          @id @default(cuid())
+  userId          String          @unique
+  user            User            @relation(fields: [userId], references: [id])
+  skills          String[]        @default([])
+  experienceLevel ExperienceLevel @default(NO_EXPERIENCE_NEEDED)
+  introVideoUrl   String?
+  reliabilityStars Float          @default(0)
+  completedJobs   Int             @default(0)
+}
+
+model EmployerProfile {
+  id           String       @id @default(cuid())
+  userId       String       @unique
+  user         User         @relation(fields: [userId], references: [id])
+  businessName String?
+  employerType EmployerType @default(INDIVIDUAL)
+}
+
+model Job {
+  id              String          @id @default(cuid())
+  employerId      String
+  employer        User            @relation("EmployerJobs", fields: [employerId], references: [id])
+  title           String
+  category        String
+  experienceLevel ExperienceLevel @default(NO_EXPERIENCE_NEEDED)
+  workersNeeded   Int             @default(1)
+  startDate       DateTime
+  endDate         DateTime
+  payAmount       Decimal         @db.Decimal(10, 2)
+  payCurrency     String          @default("BTN")
+  payType         PayType         @default(DAY)
+  locationName    String
+  description     String?
+  photoUrl        String?
+  voiceNoteUrl    String?
+  status          JobStatus       @default(OPEN)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  applications Application[]
+  shifts       Shift[]
+  payments     Payment[]
+  messages     Message[]
+  ratings      Rating[]
+}
+
+model Application {
+  id        String            @id @default(cuid())
+  jobId     String
+  job       Job               @relation(fields: [jobId], references: [id])
+  workerId  String
+  worker    User              @relation(fields: [workerId], references: [id])
+  status    ApplicationStatus @default(PENDING)
+  appliedAt DateTime          @default(now())
+
+  @@unique([jobId, workerId])
+}
+
+model Shift {
+  id               String           @id @default(cuid())
+  jobId            String
+  job              Job              @relation(fields: [jobId], references: [id])
+  workerId         String
+  worker           User             @relation(fields: [workerId], references: [id])
+  date             DateTime
+  clockIn          DateTime?
+  clockOut         DateTime?
+  attendanceStatus AttendanceStatus @default(SCHEDULED)
+  createdAt        DateTime         @default(now())
+
+  @@unique([jobId, workerId, date])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  jobId         String
+  job           Job           @relation(fields: [jobId], references: [id])
+  workerId      String
+  amount        Decimal       @db.Decimal(10, 2)
+  currency      String        @default("BTN")
+  method        PaymentMethod @default(CASH)
+  status        PaymentStatus @default(PENDING)
+  markedPaidAt  DateTime?
+  confirmedAt   DateTime?
+  disputeReason String?
+  resolutionNote String?
+  resolvedAt    DateTime?
+  createdAt     DateTime      @default(now())
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id])
+  senderId  String
+  sender    User     @relation(fields: [senderId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model Rating {
+  id           String   @id @default(cuid())
+  jobId        String
+  job          Job      @relation(fields: [jobId], references: [id])
+  fromUserId   String
+  fromUser     User     @relation("RatingsGiven", fields: [fromUserId], references: [id])
+  toUserId     String
+  toUser       User     @relation("RatingsReceived", fields: [toUserId], references: [id])
+  stars        Int
+  voiceNoteUrl String?
+  createdAt    DateTime @default(now())
+
+  @@unique([jobId, fromUserId, toUserId])
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.log
+.DS_Store
+web/dev-dist/
+backend/prisma/dev.db
+backend/uploads/
